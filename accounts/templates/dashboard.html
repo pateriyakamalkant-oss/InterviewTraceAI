@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>InterviewTraceAI Dashboard</title>
+</head>
+<body>
+
+<h1>InterviewTraceAI Dashboard</h1>
+
+<h2>Total Activities</h2>
+<p id="total">Loading...</p>
+
+<h2>Risk Level</h2>
+<p id="risk">Loading...</p>
+
+<script>
+fetch("http://127.0.0.1:8000/api/summary-data/")
+.then(response => response.json())
+.then(data => {
+    document.getElementById("total").innerText =
+        data.total_activities;
+
+    document.getElementById("risk").innerText =
+        data.risk_level;
+});
+</script>
+
+</body>
+</html>

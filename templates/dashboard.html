@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>InterviewTraceAI Dashboard</title>
+
+    <style>
+        body{
+            background:#f4f6f9;
+            font-family:Arial, sans-serif;
+            text-align:center;
+            margin:0;
+            padding:20px;
+        }
+
+        h1{ color:#1e3a8a; }
+
+        .download-btn{
+            background:#2563eb;
+            color:white;
+            border:none;
+            padding:12px 25px;
+            font-size:16px;
+            border-radius:8px;
+            cursor:pointer;
+            margin-bottom:25px;
+        }
+
+        .cards{
+            display:flex;
+            justify-content:center;
+            gap:20px;
+            flex-wrap:wrap;
+        }
+
+        .card, .score-box, .warning-box, .chart-box, .table-card{
+            background:white;
+            border-radius:15px;
+            box-shadow:0px 0px 10px gray;
+            padding:20px;
+            margin:20px auto;
+        }
+
+        .card{ width:300px; }
+
+        .number{
+            color:#2563eb;
+            font-size:35px;
+            font-weight:bold;
+        }
+
+        .low{ color:green; }
+        .medium{ color:orange; }
+        .high{ color:red; }
+
+        .score-box, .warning-box, .chart-box{ width:600px; }
+
+        .progress{
+            width:100%;
+            background:#ddd;
+            border-radius:20px;
+            overflow:hidden;
+        }
+
+        .progress-bar{
+            height:30px;
+            background:#ef4444;
+            width:{{ score }}%;
+            color:white;
+            line-height:30px;
+            font-weight:bold;
+        }
+
+        .chart{
+            width:220px;
+            height:220px;
+            border-radius:50%;
+            margin:20px auto;
+            background:conic-gradient(
+                #22c55e 0% {{ normal }}%,
+                #ef4444 {{ normal }}% 100%
+            );
+        }
+
+        .trend-box{
+            display:flex;
+            align-items:flex-end;
+            justify-content:center;
+            gap:40px;
+            height:250px;
+        }
+
+        .bar-normal{
+            width:80px;
+            height:{{ normal|add:1 }}0px;
+            background:green;
+            border-radius:10px;
+        }
+
+        .bar-suspicious{
+            width:80px;
+            height:{{ suspicious|add:1 }}0px;
+            background:red;
+            border-radius:10px;
+        }
+
+        .table-card{ width:900px; }
+
+        table{
+            border-collapse:collapse;
+            width:100%;
+        }
+
+        th{
+            background:#2563eb;
+            color:white;
+        }
+
+        th,td{
+            padding:12px;
+            border:1px solid #ccc;
+        }
+
+        @media print{
+            .download-btn{ display:none; }
+            body{ background:white; }
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>InterviewTraceAI Dashboard</h1>
+
+<button class="download-btn" onclick="downloadReport()">📄 Download Report</button>
+
+<div class="cards">
+
+    <div class="card">
+        <h2>Total Activities</h2>
+        <div class="number">{{ total }}</div>
+    </div>
+
+    <div class="card">
+        <h2>Normal Activities</h2>
+        <div class="number">{{ normal }}</div>
+    </div>
+
+    <div class="card">
+        <h2>Suspicious Activities</h2>
+        <div class="number">{{ suspicious }}</div>
+    </div>
+
+    <div class="card">
+        <h2>Tab Switch Alerts</h2>
+        <div class="number high">{{ tab_switch_alerts }}</div>
+    </div>
+
+    <div class="card">
+        <h2>Risk Level</h2>
+        {% if risk == "High" %}
+            <div class="number high">{{ risk }}</div>
+        {% elif risk == "Medium" %}
+            <div class="number medium">{{ risk }}</div>
+        {% else %}
+            <div class="number low">{{ risk }}</div>
+        {% endif %}
+    </div>
+
+</div>
+
+<div class="score-box">
+    <h2>Session Timer</h2>
+    <h3>Session Started: <span id="startTime"></span></h3>
+    <h3>Session Duration: <span id="timer">00:00:00</span></h3>
+</div>
+
+<div class="score-box">
+    <h2>Suspicion Score</h2>
+    <div class="progress">
+        <div class="progress-bar">{{ score }}%</div>
+    </div>
+</div>
+
+<div class="warning-box">
+    <h2>Interview Warning</h2>
+    {% if risk == "High" %}
+        <h2 class="high">🚨 {{ warning }}</h2>
+    {% elif risk == "Medium" %}
+        <h2 class="medium">⚠️ {{ warning }}</h2>
+    {% else %}
+        <h2 class="low">✅ {{ warning }}</h2>
+    {% endif %}
+</div>
+
+<div class="chart-box">
+    <h2>Activity Distribution</h2>
+    <div class="chart"></div>
+    <p>🟢 Normal: {{ normal }}</p>
+    <p>🔴 Suspicious: {{ suspicious }}</p>
+</div>
+
+<div class="chart-box">
+    <h2>Activity Trend</h2>
+
+    <div class="trend-box">
+        <div>
+            <div class="bar-normal"></div>
+            <h3>Normal</h3>
+        </div>
+
+        <div>
+            <div class="bar-suspicious"></div>
+            <h3>Suspicious</h3>
+        </div>
+    </div>
+</div>
+
+<div class="table-card">
+    <h2>Recent Websites</h2>
+
+    <table>
+        <tr>
+            <th>Website</th>
+            <th>Category</th>
+            <th>Duration</th>
+        </tr>
+
+        {% for session in sessions %}
+        <tr>
+            <td>{{ session.website }}</td>
+            <td>{{ session.category }}</td>
+            <td>{{ session.duration }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+
+<script>
+    let startTime = localStorage.getItem("interviewStartTime");
+
+    if (!startTime) {
+        startTime = new Date().toISOString();
+        localStorage.setItem("interviewStartTime", startTime);
+    }
+
+    let startDate = new Date(startTime);
+
+    document.getElementById("startTime").innerText =
+        startDate.toLocaleTimeString();
+
+    function updateTimer(){
+        let now = new Date();
+        let diff = Math.floor((now - startDate) / 1000);
+
+        let hours = String(Math.floor(diff / 3600)).padStart(2, "0");
+        let minutes = String(Math.floor((diff % 3600) / 60)).padStart(2, "0");
+        let seconds = String(diff % 60).padStart(2, "0");
+
+        document.getElementById("timer").innerText =
+            hours + ":" + minutes + ":" + seconds;
+    }
+
+    function downloadReport(){
+        window.print();
+    }
+
+    setInterval(updateTimer, 1000);
+
+    setTimeout(function(){
+        location.reload();
+    }, 5000);
+</script>
+
+</body>
+</html>
+.table-card{
+            width:900px;
+        }
+
+        table{
+            width:100%;
+            border-collapse:collapse;
+        }
+
+        th{
+            background:#2563eb;
+            color:white;
+        }
+
+        th,td{
+            padding:12px;
+            border:1px solid #ccc;
+        }
+
+        @media print{
+            .download-btn{
+                display:none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>InterviewTraceAI Dashboard</h1>
+
+<a href="/api/download-report/" class="download-btn">
+    📄 Download PDF Report
+</a>
+
+<div class="cards">
+
+    <div class="card">
+        <h2>Total Activities</h2>
+        <div class="number">{{ total }}</div>
+    </div>
+
+    <div class="card">
+        <h2>Normal Activities</h2>
+        <div class="number">{{ normal }}</div>
+    </div>
+
+    <div class="card">
+        <h2>Suspicious Activities</h2>
+        <div class="number">{{ suspicious }}</div>
+    </div>
+
+    <div class="card">
+        <h2>Tab Switch Alerts</h2>
+        <div class="number high">{{ tab_switch_alerts }}</div>
+    </div>
+
+    <div class="card">
+        <h2>Risk Level</h2>
+        <div class="number {{ risk|lower }}">
+            {{ risk }}
+        </div>
+    </div>
+
+</div>
+
+<div class="score-box">
+    <h2>Suspicion Score</h2>
+
+    <div class="progress">
+        <div class="progress-bar">
+            {{ score }}%
+        </div>
+    </div>
+</div>
+
+<div class="warning-box">
+    <h2>Interview Warning</h2>
+    <h2 class="{{ risk|lower }}">
+        {{ warning }}
+    </h2>
+</div>
+
+<div class="chart-box">
+
+    <h2>Activity Distribution</h2>
+
+    <div class="chart"></div>
+
+    <div class="legend">
+        <span style="color:green;">
+            🟢 Normal : {{ normal }}
+        </span>
+
+        <span style="color:red;">
+            🔴 Suspicious : {{ suspicious }}
+        </span>
+    </div>
+
+</div>
+
+<div class="chart-box">
+
+    <h2>Activity Trend</h2>
+
+    <div class="trend-wrapper">
+
+        <div class="trend-item">
+            <div class="bar-normal"></div>
+            <h3>Normal</h3>
+        </div>
+
+        <div class="trend-item">
+            <div class="bar-suspicious"></div>
+            <h3>Suspicious</h3>
+        </div>
+
+    </div>
+
+</div>
+
+<div class="table-card">
+
+    <h2>Recent Websites</h2>
+
+    <table>
+
+        <tr>
+            <th>Website</th>
+            <th>Category</th>
+            <th>Duration</th>
+        </tr>
+
+        {% for session in sessions %}
+
+        <tr>
+            <td>{{ session.website }}</td>
+            <td>{{ session.category }}</td>
+            <td>{{ session.duration }}</td>
+        </tr>
+
+        {% endfor %}
+
+    </table>
+
+</div>
+
+</body>
+</html>
